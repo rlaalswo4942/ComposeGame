@@ -1,6 +1,8 @@
 package com.example.composegame
 
 import android.os.SystemClock
+import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -32,8 +34,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val TAG = "Game"
 
 val Sky = Color(0xFFCFEBFF)
 val Ink = Color(0xFF1D2B3A)
@@ -44,6 +51,13 @@ private val WickerDark = Color(0xFF8A5622)
 fun GameScreen(onExit: () -> Unit) {
     val state = remember { GameState() }
     GameCoroutines(state)
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        Log.d(TAG, "앱이 뒤로 감(ON_PAUSE)")
+        state.pause()
+    }
+    BackHandler {
+        if (state.phase == Phase.Countdown || state.phase == Phase.Playing) state.pause() else onExit()
+    }
 
     Box(Modifier.fillMaxSize().background(Sky)) {
         PlayField(state)
@@ -64,7 +78,15 @@ fun GameScreen(onExit: () -> Unit) {
                 onExit = onExit,
                 modifier = Modifier.align(Alignment.Center),
             )
-            Phase.Playing, Phase.Paused -> Unit
+            Phase.Paused -> Panel(
+                title = "잠시 멈춤",
+                body = "이어 하면 3초 뒤 시작해요",
+                button = "이어 하기",
+                onButton = state::resume,
+                onExit = onExit,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            Phase.Playing -> Unit
         }
     }
 }
@@ -77,17 +99,33 @@ fun GameScreen(onExit: () -> Unit) {
 private fun GameCoroutines(state: GameState) {
     LaunchedEffect(state.phase) {
         when (state.phase) {
-            Phase.Countdown -> while (true) {
-                delay(1000)
-                state.countDown()
-            }
+            Phase.Countdown -> logged("카운트다운", state) { countdown(state) }
             Phase.Playing -> {
-                launch { frameLoop(state) }
-                launch { spawner(state) }
-                launch { timer(state) }
+                launch { logged("게임 루프", state) { frameLoop(state) } }
+                launch { logged("물건 등장", state) { spawner(state) } }
+                launch { logged("제한 시간", state) { timer(state) } }
             }
             Phase.Paused, Phase.Over -> Unit
         }
+    }
+}
+
+/** 코루틴의 시작과 끝을 Logcat(태그 Game)에 남긴다. 취소 예외는 다시 던져야 취소가 끝까지 전달된다. */
+private suspend fun logged(name: String, state: GameState, block: suspend () -> Unit) {
+    Log.d(TAG, "$name 시작")
+    try {
+        block()
+        Log.d(TAG, "$name 스스로 끝남")
+    } catch (e: CancellationException) {
+        Log.d(TAG, "$name 취소됨 (단계=${state.phase}, 남은 시간=${state.timeLeftMs}ms)")
+        throw e
+    }
+}
+
+private suspend fun countdown(state: GameState) {
+    while (state.phase == Phase.Countdown) {
+        delay(1000)
+        state.countDown()
     }
 }
 
@@ -125,10 +163,12 @@ private fun PlayField(state: GameState) {
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val finger = awaitPointerEvent().changes.firstOrNull { it.pressed } ?: continue
-                        state.moveBasket(finger.position.x / size.width)
+                logged("손가락 입력", state) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val finger = awaitPointerEvent().changes.firstOrNull { it.pressed } ?: continue
+                            state.moveBasket(finger.position.x / size.width)
+                        }
                     }
                 }
             },
@@ -160,7 +200,8 @@ private fun Hud(state: GameState, modifier: Modifier = Modifier) {
     ) {
         Text("${state.score}점", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("⏱ ${(state.timeLeftMs + 999) / 1000}", color = Ink, fontSize = 24.sp)
-        Text("❤️".repeat(state.lives), fontSize = 20.sp)
+        Text("❤️".repeat(state.lives) + "🤍".repeat(START_LIVES - state.lives), fontSize = 20.sp)
+        TextButton(onClick = state::pause) { Text("멈춤", color = Ink, fontSize = 18.sp) }
     }
 }
 
