@@ -116,4 +116,24 @@ class GameState(private val random: Random = Random.Default) {
     private fun catch(kind: Kind) {
         if (kind == Kind.Bomb) lives-- else score += kind.points
     }
+
+    /** 첫 줄은 점수·목숨·남은 시간·바구니, 그다음 줄마다 물건 하나. */
+    fun encode(): String =
+        (listOf("$score,$lives,$timeLeftMs,$basketX") + items.map { "${it.kind},${it.x},${it.y},${it.speed}" })
+            .joinToString("\n")
+
+    companion object {
+        /** 언제 저장됐든 멈춘 상태로 되살린다. 읽을 수 없는 내용이면 null. */
+        fun decode(text: String): GameState? = runCatching {
+            val lines = text.lines().map { it.split(",") }
+            GameState().apply {
+                score = lines[0][0].toInt()
+                lives = lines[0][1].toInt()
+                timeLeftMs = lines[0][2].toLong()
+                basketX = lines[0][3].toFloat()
+                items = lines.drop(1).map { Item(Kind.valueOf(it[0]), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()) }
+                phase = Phase.Paused
+            }
+        }.getOrNull()
+    }
 }

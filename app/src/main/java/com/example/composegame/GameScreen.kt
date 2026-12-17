@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,12 +49,14 @@ private val Wicker = Color(0xFFB5793A)
 private val WickerDark = Color(0xFF8A5622)
 
 @Composable
-fun GameScreen(onExit: () -> Unit) {
-    val state = remember { GameState() }
+fun GameScreen(saved: SavedGame, onExit: () -> Unit) {
+    val state = remember { saved.load() ?: GameState() }
     GameCoroutines(state)
+    AutoSave(state, saved)
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         Log.d(TAG, "앱이 뒤로 감(ON_PAUSE)")
         state.pause()
+        saved.save(state)
     }
     BackHandler {
         if (state.phase == Phase.Countdown || state.phase == Phase.Playing) state.pause() else onExit()
@@ -106,6 +109,16 @@ private fun GameCoroutines(state: GameState) {
                 launch { logged("제한 시간", state) { timer(state) } }
             }
             Phase.Paused, Phase.Over -> Unit
+        }
+    }
+}
+
+/** 튕길 때는 ON_PAUSE 가 오지 않으므로, 남은 시간의 초나 단계가 바뀔 때마다 저장한다. */
+@Composable
+private fun AutoSave(state: GameState, saved: SavedGame) {
+    LaunchedEffect(state) {
+        logged("자동 저장", state) {
+            snapshotFlow { state.timeLeftMs / 1000 to state.phase }.collect { saved.save(state) }
         }
     }
 }

@@ -75,6 +75,27 @@ class GameStateTest {
     }
 
     @Test
+    fun 저장했다_되살리면_멈춘_상태로_그대로다() {
+        val s = playing()
+        s.catchOne(Kind.Apple)
+        s.catchOne(Kind.Bomb)
+        s.tick(5000)
+        s.spawn()
+        s.advance(0.5f)
+        val r = GameState.decode(s.encode())!!
+        assertEquals(Phase.Paused, r.phase)
+        assertEquals(listOf(s.score, s.lives, s.timeLeftMs, s.basketX, s.items), listOf(r.score, r.lives, r.timeLeftMs, r.basketX, r.items))
+        r.resume()
+        assertEquals(Phase.Countdown, r.phase)
+    }
+
+    @Test
+    fun 깨진_저장은_무시한다() {
+        assertEquals(null, GameState.decode(""))
+        assertEquals(null, GameState.decode("10,3,20000,0.5\nBanana,0,0,1"))
+    }
+
+    @Test
     fun 바구니는_화면_밖으로_나가지_않고_물건은_점점_자주_나온다() {
         val s = playing()
         s.moveBasket(-1f)
