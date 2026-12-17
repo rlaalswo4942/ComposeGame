@@ -97,7 +97,7 @@ fun GameScreen(onExit: () -> Unit) {
  */
 @Composable
 private fun GameCoroutines(state: GameState) {
-    LaunchedEffect(state.phase) {
+    LaunchedEffect(Unit) {
         when (state.phase) {
             Phase.Countdown -> logged("카운트다운", state) { countdown(state) }
             Phase.Playing -> {
