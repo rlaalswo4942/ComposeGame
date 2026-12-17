@@ -53,8 +53,8 @@ fun GameScreen(onExit: () -> Unit) {
     GameCoroutines(state)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { Log.d(TAG, "관찰: ON_STOP 신호") }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { Log.d(TAG, "관찰: ON_START 신호") }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        Log.d(TAG, "앱이 뒤로 감(ON_PAUSE)")
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        Log.d(TAG, "앱이 뒤로 감(ON_STOP)에서 멈춤 처리")
         state.pause()
     }
     BackHandler {
