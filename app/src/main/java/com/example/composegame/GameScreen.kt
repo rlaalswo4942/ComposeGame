@@ -51,6 +51,8 @@ private val WickerDark = Color(0xFF8A5622)
 fun GameScreen(onExit: () -> Unit) {
     val state = remember { GameState() }
     GameCoroutines(state)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { Log.d(TAG, "관찰: ON_STOP 신호") }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { Log.d(TAG, "관찰: ON_START 신호") }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         Log.d(TAG, "앱이 뒤로 감(ON_PAUSE)")
         state.pause()
@@ -153,6 +155,7 @@ private suspend fun timer(state: GameState) {
         val now = SystemClock.elapsedRealtime()
         state.tick(now - last)
         last = now
+        if (now / 1000 != (now - 100) / 1000) Log.d(TAG, "관찰: 제한 시간 코루틴이 아직 깨어남 (단계=${state.phase})")
     }
 }
 
